@@ -2,7 +2,9 @@
 
 This project compares three ways to train ResNet-18 to recognise 37 cat and dog breeds. **Scratch** learns all weights from random initialisation. **Frozen** trains only the classifier on an ImageNet-1K backbone. **Fine-tuning** updates both the pre-trained backbone and the classifier. All three use the same stratified five-fold splits.
 
-The [full project on GitHub](https://github.com/hwu918945-alt/AIP201TC-CW2-2471862) includes the [complete code](https://github.com/hwu918945-alt/AIP201TC-CW2-2471862/tree/main/code) and [all 15 model checkpoints](https://github.com/hwu918945-alt/AIP201TC-CW2-2471862/tree/main/code/checkpoints) for the five folds.
+**This [GitHub repository](https://github.com/hwu918945-alt/AIP201TC-CW2-2471862) includes [all 15 checkpoints](code/checkpoints/)** for the three models across five folds. You can run inference and five-fold analysis without retraining or downloading extra weights.
+
+The four notebooks are identical to those in the smaller coursework ZIP, which includes only the three fold 1 checkpoints. If you cloned this repository or downloaded it from GitHub, skip the instructions for downloading or rebuilding folds 2–5.
 
 ## Predict a breed
 
@@ -59,7 +61,7 @@ Open the notebooks in [`code/`](code/) with Jupyter to view their saved outputs.
 | [`advanced.ipynb`](code/advanced.ipynb) | Trains Frozen and Fine-tuning on the same partitions as Scratch. |
 | [`analysis.ipynb`](code/analysis.ipynb) | Combines the training records and saved models to produce the comparisons, tables and figures used in the report. |
 
-The [`code/checkpoints/`](code/checkpoints/) directory contains 15 files, one per strategy and fold. Each file stores the model from the epoch with the lowest validation loss.
+Each checkpoint stores the model from the first epoch with the lowest validation loss for its strategy and fold.
 
 ## Environment
 
@@ -82,7 +84,7 @@ python -m pip install ipykernel==7.4.0 pandas==3.1.0 matplotlib==3.11.2 scipy==1
 
 For a fresh run, place the original Oxford-IIIT Pet archives `images.tar.gz` and `annotations.tar.gz` in `code/data/` without extracting them. The dataset is not included. Run the notebooks from `code/`.
 
-- **Analysis** — Keep the 15 checkpoints and the saved outputs of both training notebooks. Run all cells in `analysis.ipynb` directly.
+- **Analysis** — Keep the saved outputs in both training notebooks. Run [`analysis.ipynb`](code/analysis.ipynb) from the first cell. It uses all five folds.
 - **Training** — Work in a copy of `code/` because training replaces the corresponding files in `code/checkpoints/`. Run either training notebook independently. The advanced notebook downloads the ImageNet-1K weights if they are absent from the PyTorch cache.
 
 ## Reproducibility
