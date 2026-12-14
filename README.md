@@ -6,23 +6,24 @@ The [full project on GitHub](https://github.com/hwu918945-alt/AIP201TC-CW2-24718
 
 ## Predict a breed
 
-With [the inference dependencies](#environment) installed, run this command from the extracted `code/` directory.
+With [the inference dependencies](#environment) installed, run the following from the project root.
 
 ```shell
+cd code
 ipython inference.ipynb
 ```
 
-The [inference notebook](inference.ipynb) selects CUDA when available and otherwise uses the CPU. It prints each model’s predicted breed and confidence. The supplied example works offline without the dataset or any training steps.
+The [inference notebook](code/inference.ipynb) selects CUDA when available and otherwise uses the CPU. It prints each model’s predicted breed and confidence. The supplied example works offline without the dataset or any training steps.
 
-- **Input** — [`samples/pomeranian_163.jpeg`](samples/pomeranian_163.jpeg), a held-out image from fold 1. To use another JPEG or PNG, set the `PET_IMAGE` environment variable to its path before running the command.
-- **Weights** — `checkpoints/scratch_fold1.pt`, `checkpoints/frozen_fold1.pt` and `checkpoints/full_fold1.pt`. Each file includes the breed labels and normalisation statistics for that fold.
+- **Input** — [`code/samples/pomeranian_163.jpeg`](code/samples/pomeranian_163.jpeg), a held-out image from fold 1. To use another JPEG or PNG, set the `PET_IMAGE` environment variable to its path before running the command.
+- **Weights** — `code/checkpoints/scratch_fold1.pt`, `code/checkpoints/frozen_fold1.pt` and `code/checkpoints/full_fold1.pt`. Each file includes the breed labels and normalisation statistics for that fold.
 
-## Submission layout
+## Project structure
 
 ```text
-AIP201TC-CW2-2471862.zip
+AIP201TC-CW2-2471862/
+├── README.md
 ├── code/
-│   ├── README.md
 │   ├── inference.ipynb
 │   ├── baseline.ipynb
 │   ├── advanced.ipynb
@@ -46,19 +47,19 @@ AIP201TC-CW2-2471862.zip
         └── t4/        Figures 3–6
 ```
 
-Open the [compiled report](../report_latex/bare_jrnl.pdf) to read the paper. To rebuild it, use [bare_jrnl.tex](../report_latex/bare_jrnl.tex) as the main document with pdfLaTeX and BibTeX. Keep the figure subfolders in place.
+Open the [compiled report](report_latex/bare_jrnl.pdf) to read the paper. To rebuild it, use [bare_jrnl.tex](report_latex/bare_jrnl.tex) as the main document with pdfLaTeX and BibTeX. Keep the figure subfolders in place.
 
 ## Explore the project
 
-Open the notebooks in Jupyter to view their saved outputs.
+Open the notebooks in [`code/`](code/) with Jupyter to view their saved outputs.
 
 | Notebook | Purpose |
 | --- | --- |
-| [`baseline.ipynb`](baseline.ipynb) | Prepares the data and trains Scratch from random initialisation. |
-| [`advanced.ipynb`](advanced.ipynb) | Trains Frozen and Fine-tuning on the same partitions as Scratch. |
-| [`analysis.ipynb`](analysis.ipynb) | Combines the training records and saved models to produce the comparisons, tables and figures used in the report. |
+| [`baseline.ipynb`](code/baseline.ipynb) | Prepares the data and trains Scratch from random initialisation. |
+| [`advanced.ipynb`](code/advanced.ipynb) | Trains Frozen and Fine-tuning on the same partitions as Scratch. |
+| [`analysis.ipynb`](code/analysis.ipynb) | Combines the training records and saved models to produce the comparisons, tables and figures used in the report. |
 
-The `checkpoints/` directory contains 15 files, one per strategy and fold. Each file stores the model from the epoch with the lowest validation loss.
+The [`code/checkpoints/`](code/checkpoints/) directory contains 15 files, one per strategy and fold. Each file stores the model from the epoch with the lowest validation loss.
 
 ## Environment
 
@@ -79,10 +80,10 @@ python -m pip install ipykernel==7.4.0 pandas==3.1.0 matplotlib==3.11.2 scipy==1
 
 ## Rerun training or analysis
 
-For a fresh run, place the original Oxford-IIIT Pet archives `images.tar.gz` and `annotations.tar.gz` in `code/data/` without extracting them. This directory is excluded from the ZIP. Run the notebooks from `code/`.
+For a fresh run, place the original Oxford-IIIT Pet archives `images.tar.gz` and `annotations.tar.gz` in `code/data/` without extracting them. The dataset is not included. Run the notebooks from `code/`.
 
 - **Analysis** — Keep the 15 checkpoints and the saved outputs of both training notebooks. Run all cells in `analysis.ipynb` directly.
-- **Training** — Work in a copy of `code/` because training replaces the corresponding files in `checkpoints/`. Run either training notebook independently. The advanced notebook downloads the ImageNet-1K weights if they are absent from the PyTorch cache.
+- **Training** — Work in a copy of `code/` because training replaces the corresponding files in `code/checkpoints/`. Run either training notebook independently. The advanced notebook downloads the ImageNet-1K weights if they are absent from the PyTorch cache.
 
 ## Reproducibility
 

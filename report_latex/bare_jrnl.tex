@@ -54,7 +54,7 @@
 \postdisplaypenalty=10000
 
 \begin{abstract}
-Natural image recognition often requires fine-grained distinctions, yet shared visual appearance and variations in object scale complicate breed classification. In this study, I investigate how pre-training and task adaptation shape feature representations and their relationship to classification behaviour. Using ResNet-18 with a lightweight classifier, I compare training from scratch with frozen and fully fine-tuned ImageNet-1K backbones. Five-fold cross-validation on the 37-breed Oxford-IIIT Pet dataset yields accuracies of 45.12\%, 89.18\% and 90.13\%, respectively. Beyond these performance differences, neighbourhood analysis reveals improved breed consistency after fine-tuning, although its corrections are accompanied by new errors, with no statistically significant additional classification gains. Visual perturbation and class-contrast analyses reveal reduced background sensitivity after pre-training, yet relevant visual regions can still favour incorrect breeds. Subgroup analysis further associates small subjects and colour ambiguity with higher classification error rates and weaker local feature discriminability. The complete code and all 15 checkpoints are available at \href{https://github.com/hwu918945-alt/AIP201TC-CW2-2471862}{\textcolor{red!70!black}{\mbox{https://github.com/hwu918945-alt/AIP201TC-CW2-2471862}}}.
+Natural image recognition often requires fine-grained distinctions, yet shared visual appearance and variations in object scale complicate breed classification. In this study, I investigate how pre-training and task adaptation shape feature representations and their relationship to classification behaviour. Using ResNet-18 with a lightweight classifier, I compare training from scratch with frozen and fully fine-tuned ImageNet-1K backbones. Five-fold cross-validation on the 37-breed Oxford-IIIT Pet dataset yields accuracies of 45.12\%, 89.18\% and 90.13\%, respectively. Beyond these performance differences, neighbourhood analysis reveals improved breed consistency after fine-tuning, although its corrections are accompanied by new errors, with no statistically significant additional classification gains. Visual perturbation and class-contrast analyses reveal reduced background sensitivity after pre-training, yet relevant visual regions can still favour incorrect breeds. Subgroup analysis further associates small subjects and colour ambiguity with higher classification error rates and weaker local feature discriminability. The code and all checkpoints are available at \href{https://github.com/hwu918945-alt/AIP201TC-CW2-2471862}{\textcolor{red!70!black}{\mbox{https://github.com/hwu918945-alt/AIP201TC-CW2-2471862}}}.
 \end{abstract}
 
 \section{Introduction}
@@ -125,9 +125,10 @@ The baseline (Fig.~\hyperref[fig:resnet-strategies]{\ref*{fig:resnet-strategies}
 
 \begin{figure}[!t]
   \centering
-  \includegraphics[width=.92\columnwidth]{fig/print/ResNet18_Ragdoll_single_column.pdf}
+  \includegraphics[width=\columnwidth]{fig/print/ResNet18_Ragdoll_single_column.pdf}
   \caption{Training strategies: (a) Scratch, (b) frozen pre-trained backbone, (c) full fine-tuning. Flames and snowflakes denote trainable and frozen components.}
   \label{fig:resnet-strategies}
+  \vspace{6pt}
 \end{figure}
 
 All strategies minimise cross-entropy over the 37 breeds:
@@ -150,6 +151,7 @@ I train all models in PyTorch 2.5.1 on an NVIDIA RTX 4060 Laptop GPU using BF16 
 
 To examine the contribution of pre-training and control for learning rate differences during backbone adaptation, I additionally evaluate randomly initialised and pre-trained frozen backbones at learning rates of \(3\times10^{-4}\) and \(10^{-4}\), respectively, under the same protocol.
 
+\vspace{4.05pt}
 \subsubsection{Evaluation Metrics and Statistical Analysis}
 I use accuracy (ACC) to assess overall classification performance, macro-F1 and macro one-vs-rest AUC to assess class-wise classification and ranking performance. All metrics are reported as mean and sample standard deviation across five test folds.
 
@@ -220,6 +222,7 @@ First-fold t-SNE projections of \(\mathbf{z}_i\) (Fig.~\ref{fig:t4-features}) sh
   \includegraphics[width=.98\linewidth]{fig/t4/fig4_interventions.pdf}
   \caption{Input interventions. BG denotes background and FG denotes foreground. Flattening replaces the selected region with its mean colour. Each occlusion masks a \(32\times32\)-pixel patch.}
   \label{fig:t4-interventions}
+  \vspace{0.43pt}
 \end{figure}
 
 \Needspace{6\baselineskip}
@@ -229,12 +232,13 @@ Of 409 images all three models misclassified, I inspected a random sample of 24 
 
 
 
+\setlength{\intextsep}{13pt plus 2pt minus 1pt}
 \begin{table}[!htbp]
   \centering
   \caption{Prediction change rates under input interventions (\%).}
   \label{tab:changes}
   \footnotesize
-  \renewcommand{\arraystretch}{1.0}
+  \renewcommand{\arraystretch}{1.3}
   \setlength{\tabcolsep}{1pt}
   \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}cccc@{}}
     \toprule
@@ -248,10 +252,11 @@ Of 409 images all three models misclassified, I inspected a random sample of 24 
     Body occl.\({}^{\dagger}\) & 12.31 (3.25, 9.05) & 4.26 (0.26, 4.00) & 2.51 (0.22, 2.28) \\
     \bottomrule
   \end{tabular*}
-  \par\smallskip
+  \par\medskip
   \begin{minipage}{\columnwidth}\centering\footnotesize Total (cross-species, within-species).\\
   FT denotes fine-tuning. \(N=7{,}335\), or \(2{,}673\) for occlusion\({}^{\dagger}\).\end{minipage}
 
+  \vspace{7pt}
 \end{table}
 \FloatBarrier
 
@@ -259,19 +264,24 @@ Using trimaps and head annotations, I perturb visual cues and examine prediction
 
 \begin{figure}[!htbp]
   \centering
-  \includegraphics[width=.97\linewidth]{fig/t4/fig5_cam.pdf}
+  \includegraphics[width=\linewidth]{fig/t4/fig5_cam.pdf}
   \caption{Class-contrast maps on a shared scale. Red favours the ground-truth breed (GT), and blue favours the named rival. Each model panel gives the predicted breed and its probability.}
   \label{fig:t4-cam}
 \end{figure}
 \FloatBarrier
-\Needspace{9\baselineskip}
+\setlength{\intextsep}{6pt plus 2pt minus 1pt}
+\Needspace{7\baselineskip}
 
+\begingroup
+\addtolength{\abovedisplayskip}{5pt}
+\addtolength{\belowdisplayskip}{5pt}
 Fig.~\ref{fig:t4-cam} shows the difference between raw class activation maps (CAMs)~\cite{zhou2016cam} for the true breed \(y_i\) and a fixed rival \(r_i\),
 \[
   D_i(u)=\operatorname{CAM}_{i,y_i}(u)-\operatorname{CAM}_{i,r_i}(u),
 \]
 where \(\operatorname{CAM}_{i,c}(u)=\sum_k W_{c,k}A_{i,k}(u)\) uses final-stage activation \(A_{i,k}(u)\) and class weights from Eq.~\eqref{eq:head}, without per-map normalisation or ReLU truncation. Red (positive) favours the true breed and blue (negative) the rival.
 
+\endgroup
 \Needspace{7\baselineskip}
 In both pre-trained models, the Pomeranian's face favours its true breed but the Scottish Terrier's head favours Havanese. Head occlusion changes more predictions than matched body occlusion (Table~\ref{tab:changes}), yet head features can still favour the wrong breed. Fine-tuning shifts evidence towards Siamese for the Siamese cat but towards Birman for the Ragdoll. It thus corrects one breed confusion and introduces another.
 
