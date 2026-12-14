@@ -1,0 +1,358 @@
+%% bare_jrnl.tex
+%% V1.4b
+%% 2015/08/26
+%% by Michael Shell
+%% see http://www.michaelshell.org/
+%% for current contact information.
+%%
+%% 2026/08/25
+%% modified and adopted
+%% by Xuechen Liu
+%%
+%% This is a skeleton file demonstrating the use of IEEEtran.cls
+%% (requires IEEEtran.cls version 1.8b or later) with an IEEE
+%% journal paper.
+
+\ifdefined\XeTeXversion\RequirePackage[OT1]{fontenc}\fi
+\documentclass[journal]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{url}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{placeins}
+\usepackage{needspace}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+% Keep the IEEE body geometry and type size; tune only title and float spacing.
+\makeatletter
+\def\@IEEENORMtitlevspace{0.8\baselineskip}
+\def\@IEEEMINtitlevspace{0.5\baselineskip}
+\makeatother
+\setlength{\textfloatsep}{9pt plus 2pt minus 2pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+
+% correct bad hyphenation here
+\hyphenation{op-tical net-works semi-conduc-tor}
+
+\begin{document}
+
+\title{\fontsize{18}{22}\selectfont\bfseries Beyond Metrics: Understanding Pre-training and\\ Fine-tuning in Fine-Grained Breed Classification}
+\author{Haoyu Wu (Student ID: 2471862)}
+\markboth{AIP201TC Deep Learning, Coursework 2 \quad Student ID 2471862}%
+{AIP201TC Deep Learning, Coursework 2 \quad Student ID 2471862}
+
+\maketitle
+\raggedbottom
+\clubpenalty=10000
+\widowpenalty=10000
+\postdisplaypenalty=10000
+
+\begin{abstract}
+Natural image recognition often requires fine-grained distinctions, yet shared visual appearance and variations in object scale complicate breed classification. In this study, I investigate how pre-training and task adaptation shape feature representations and their relationship to classification behaviour. Using ResNet-18 with a lightweight classifier, I compare training from scratch with frozen and fully fine-tuned ImageNet-1K backbones. Five-fold cross-validation on the 37-breed Oxford-IIIT Pet dataset yields accuracies of 45.12\%, 89.18\% and 90.13\%, respectively. Beyond these performance differences, neighbourhood analysis reveals improved breed consistency after fine-tuning, although its corrections are accompanied by new errors, with no statistically significant additional classification gains. Visual perturbation and class-contrast analyses reveal reduced background sensitivity after pre-training, yet relevant visual regions can still favour incorrect breeds. Subgroup analysis further associates small subjects and colour ambiguity with higher classification error rates and weaker local feature discriminability. The complete code and all 15 checkpoints are available at \href{https://github.com/hwu918945-alt/AIP201TC-CW2-2471862}{\textcolor{red!70!black}{\mbox{https://github.com/hwu918945-alt/AIP201TC-CW2-2471862}}}.
+\end{abstract}
+
+\section{Introduction}
+
+\IEEEPARstart{F}{ine}-grained visual recognition distinguishes visually similar subcategories, supporting precise image annotation and retrieval~\cite{wei2022survey}. In this study (Track A), I classify RGB images from Oxford-IIIT Pet into 37 cat and dog breeds~\cite{parkhi2012pets}. Similar coat colours, textures and morphology complicate inter-class discrimination, while smaller subjects provide fewer discriminative details at a fixed input resolution. This task therefore provides a setting for investigating robustness to intra-class variations and sensitivity to subtle inter-class differences.
+
+Parkhi et al.~\cite{parkhi2012pets} modelled facial shape and fur appearance through explicit region extraction. Bilinear CNN~\cite{lin2015bilinear} captures subtle appearance differences through local feature interactions, while NTS-Net~\cite{yang2018navigate} identifies discriminative regions through classification-guided learning. However, learning such representations from scratch remains challenging with limited target data, motivating knowledge transfer from larger datasets.
+
+ImageNet-1K~\cite{russakovsky2015ilsvrc}, with approximately 1.2 million training images across 1,000 categories, supports learning general-purpose visual representations. Donahue et al.~\cite{donahue2014decaf} demonstrated the transferability of pre-trained convolutional features, while Yosinski et al.~\cite{yosinski2014transfer} linked feature transferability to task specificity and source--target differences. Cui et al.~\cite{cui2018domains} further demonstrated the benefits of domain-specific pre-training for fine-grained recognition. How these representations capture fine-grained distinctions and respond to task adaptation warrants further investigation.
+
+I adopt ResNet-18~\cite{he2016resnet} for its hierarchical feature extraction and moderate computational cost. The baseline is trained from scratch, while the advanced approach combines ImageNet-1K pre-training with a lightweight classifier head under frozen and fully fine-tuned backbone configurations. \par\Needspace{3\baselineskip}
+My main contributions are threefold:
+\begin{itemize}
+  \item I evaluate pre-training and task adaptation through controlled comparisons, five-fold cross-validation and statistical testing.
+  \item I examine how transferred and adapted features relate to breed-level classification decisions.
+  \item I characterise scale- and colour-related recognition difficulties through error auditing, visual interpretation and subgroup analysis.
+\end{itemize}
+
+\section{Data Processing}
+\label{sec:data-processing}
+The Oxford-IIIT Pet dataset~\cite{parkhi2012pets} comprises 7,349 8-bit JPEG/PNG images across 37 breeds (approximately 800~MB). I extract the supplied image and annotation archives, remap class IDs from 1--37 to 0--36 using the official annotation list, and load image--label pairs through a custom PyTorch Dataset.
+
+Given the near-balanced class distribution (184--200 images per breed), I use stratified five-fold cross-validation (CV) and a stratified 20\% validation split within each non-test partition, both with seed 42. The resulting 64:16:20 training, validation and test ratio yields 4,703--4,704, 1,176 and 1,469--1,470 images, respectively, with per-class counts of 118--128, 29--32 and 36--40.
+
+To preserve morphology, I convert images to RGB, resize the longer side to 224 pixels using aspect-ratio-preserving bilinear interpolation with antialiasing, and apply centred zero padding to obtain \(224 \times 224\) inputs. After rescaling intensities to \([0,1]\), I standardise each channel using the corresponding training fold's mean and population standard deviation, including padded pixels. Across all folds, these round to \((0.35,0.33,0.29)\) and \((0.31,0.30,0.29)\), respectively. All models share identical partitions and preprocessing.
+
+\section{Methodology}
+\subsection{ResNet-18 for Breed Classification}
+
+\subsubsection{Network Architecture}
+All strategies share ResNet-18~\cite{he2016resnet}: a convolutional stem, four residual stages, global average pooling (GAP), and a linear classifier (Fig.~\ref{fig:resnet-architecture}).
+
+\begin{figure}[!t]
+  \centering
+
+  \includegraphics[width=.94\columnwidth]{fig/print/ResNet18_Architecture_single_column.pdf}
+  \caption{ResNet-18 architecture (left) and identity and downsampling residual blocks (right).}
+  \label{fig:resnet-architecture}
+
+\end{figure}
+
+The stem uses a stride-2 \(7\times7\) convolution (64 channels), batch normalisation (BN), ReLU and stride-2 \(3\times3\) max pooling. Each stage contains two basic blocks, with 64, 128, 256 and 512 channels across the four stages. For block \(\ell\) with input \(\mathbf{h}_{\ell}\),
+
+\begin{equation}
+  \mathbf{h}_{\ell+1} =
+  \operatorname{ReLU}\!\left(
+    \mathcal{F}_{\ell}(\mathbf{h}_{\ell}) +
+    \mathcal{S}_{\ell}(\mathbf{h}_{\ell})
+  \right),
+  \label{eq:residual}
+\end{equation}
+
+where \(\mathcal{F}_{\ell}\) comprises two \(3\times3\) convolutions with BN and an intermediate ReLU. The shortcut \(\mathcal{S}_{\ell}\) is identity for unchanged dimensions, or a stride-2 \(1\times1\) convolution with BN for downsampling and channel expansion.
+
+\Needspace{6\baselineskip}
+For image \(\mathbf{x}_i\), backbone \(f_\theta\) aggregates the final \(512\times7\times7\) feature map via GAP into \(\mathbf{z}_i\in\mathbb{R}^{512}\); the linear head produces 37 logits \(\mathbf{o}_i\):
+
+\begin{equation}
+  \mathbf{z}_i = f_\theta(\mathbf{x}_i), \qquad
+  \mathbf{o}_i = W\mathbf{z}_i + \mathbf{b},
+  \label{eq:head}
+\end{equation}
+
+where \(W \in \mathbb{R}^{37\times512}\) and \(\mathbf{b} \in \mathbb{R}^{37}\) are the classifier weights and bias, respectively.
+
+\subsubsection{Training Strategies}
+The baseline (Fig.~\hyperref[fig:resnet-strategies]{\ref*{fig:resnet-strategies}(a)}) trains from random initialisation to assess learning from target data alone. Both advanced configurations use ImageNet-1K weights (\texttt{ResNet18\_\allowbreak Weights.\allowbreak IMAGENET1K\_\allowbreak V1}, torchvision 0.20.1) and a randomly initialised linear classifier. Frozen \hyperref[fig:resnet-strategies]{(b)} trains only the classifier, with the backbone in evaluation mode; Fine-tuning \hyperref[fig:resnet-strategies]{(c)} updates both.
+
+\begin{figure}[!t]
+  \centering
+  \includegraphics[width=.92\columnwidth]{fig/print/ResNet18_Ragdoll_single_column.pdf}
+  \caption{Training strategies: (a) Scratch, (b) frozen pre-trained backbone, (c) full fine-tuning. Flames and snowflakes denote trainable and frozen components.}
+  \label{fig:resnet-strategies}
+\end{figure}
+
+All strategies minimise cross-entropy over the 37 breeds:
+
+\begin{equation}
+  \mathcal{L}_{\mathrm{CE}} =
+  -\frac{1}{B}\sum_{i=1}^{B}
+  \log\frac{\exp(o_{i,y_i})}{\sum_{c=0}^{36}\exp(o_{i,c})},
+  \label{eq:cross-entropy}
+\end{equation}
+
+where \(B\) is batch size, \(y_i\in\{0,\ldots,36\}\) the true breed, and \(o_{i,c}\) the logit for class \(c\) of sample \(i\).
+
+\subsection{Experimental Setup}
+
+\subsubsection{Training Protocol and Controlled Experiments}
+All configurations follow the five-fold partitions in Section~\ref{sec:data-processing}, with checkpoints selected by minimum validation loss.
+
+I train all models in PyTorch 2.5.1 on an NVIDIA RTX 4060 Laptop GPU using BF16 mixed precision and Adam with a weight decay of \(10^{-4}\), 50 epochs and a batch size of 32. Initial learning rates are \(3\times10^{-4}\) for Scratch and Frozen, and \(10^{-4}\) for full fine-tuning to moderate updates to pre-trained representations, with cosine annealing to \(10^{-5}\). All models contain 11,195,493 parameters, of which 18,981 are trainable in Frozen. Within each fold, classifier initialisation and training sample order are matched using seed 2471862.
+
+To examine the contribution of pre-training and control for learning rate differences during backbone adaptation, I additionally evaluate randomly initialised and pre-trained frozen backbones at learning rates of \(3\times10^{-4}\) and \(10^{-4}\), respectively, under the same protocol.
+
+\subsubsection{Evaluation Metrics and Statistical Analysis}
+I use accuracy (ACC) to assess overall classification performance, macro-F1 and macro one-vs-rest AUC to assess class-wise classification and ranking performance. All metrics are reported as mean and sample standard deviation across five test folds.
+
+To account for overlapping training subsets, I use the Nadeau--Bengio corrected paired \(t\)-test~\cite{nadeau2003inference}. For paired score differences \(d_k\) (percentage points) on test fold \(k\),
+
+\begin{equation}
+  t = \frac{\bar{d}}{s_d\sqrt{1/5 + q}},
+  \label{eq:corrected-paired-t}
+\end{equation}
+
+where \(\bar{d}\) and \(s_d\) are the mean and sample SD of the five differences, and \(q\approx0.3125\) is the mean test-to-training size ratio. I use two-sided tests (4 degrees of freedom) with Holm correction~\cite{holm1979sequential} across ten comparisons per metric at \(\alpha=0.05\).
+
+\Needspace{9\baselineskip}
+\setlength{\textfloatsep}{6pt plus 2pt minus 1pt}
+\setlength{\intextsep}{6pt plus 2pt minus 1pt}
+\setlength{\floatsep}{6pt plus 2pt minus 1pt}
+\section{Results and Discussion}
+\label{sec:results}
+
+\subsection{Classification Performance and Representation Analysis}
+
+Both pre-trained models significantly outperform Scratch across all metrics (Table~\ref{tab:performance}); Frozen gains 44.06 percentage points in ACC, supporting effective feature transfer. Fine-tuning yields the highest ACC and F1 but slightly lower AUC. Its additional 0.95-point ACC gain over Frozen is not significant, nor are the AUC and F1 differences (Holm-adjusted \(p=0.4150,0.2821,0.3924\), respectively).
+
+\begin{table}[!htbp]
+  \centering
+
+  \caption{Five-fold classification performance (mean \(\pm\) SD, \%).}
+  \label{tab:performance}
+  \footnotesize
+  \setlength{\tabcolsep}{2.2pt}
+  \begin{tabular}{@{}lccc@{}}
+    \toprule
+    Strategy & ACC & AUC & F1 \\
+    \midrule
+    Scratch & \(45.12 \pm 0.98\) & \(92.61 \pm 0.50\) & \(44.96 \pm 0.99\) \\
+    Frozen & \(89.18 \pm 0.97^{*}\) & \(\boldsymbol{99.76 \pm 0.03}^{*}\) & \(89.15 \pm 0.99^{*}\) \\
+    Fine-tuning & \(\boldsymbol{90.13 \pm 0.67}^{*}\) & \(99.73 \pm 0.05^{*}\) & \(\boldsymbol{90.07 \pm 0.66}^{*}\) \\
+    \bottomrule
+  \end{tabular}
+  \par\smallskip
+  \begin{minipage}{\columnwidth}\footnotesize \({}^{*}\)Holm-adjusted \(p<0.05\) versus Scratch. Bold indicates the best performance.\end{minipage}
+
+\end{table}
+\FloatBarrier
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=.98\linewidth]{fig/t4/fig1_training.pdf}
+  \caption{Training (solid) and validation (dashed) losses across five folds. Shaded bands indicate one standard deviation around the mean.}
+  \label{fig:t4-loss}
+\end{figure}
+\FloatBarrier
+
+Scratch overfits substantially (Fig.~\ref{fig:t4-loss}): training loss approaches zero while validation loss stabilises near 2.05. Both pre-trained models converge faster, with Frozen maintaining a small generalisation gap. Fine-tuning further reduces training loss but introduces occasional validation fluctuations without lower validation loss, suggesting improved fitting with limited additional generalisation.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=.98\linewidth]{fig/t4/fig2_features.pdf}
+  \caption{t-SNE visualisation of feature distributions across four backbone configurations.}
+  \label{fig:t4-features}
+\end{figure}
+\FloatBarrier
+
+First-fold t-SNE projections of \(\mathbf{z}_i\) (Fig.~\ref{fig:t4-features}) show extensive mixing for Random Frozen and partial breed clustering for Scratch. Frozen's clearer breed-wise organisation without adaptation supports the transferability of pre-trained representations. Fine-tuning yields apparently more compact clusters, yet persistent local inter-class overlap suggests that improved feature organisation does not necessarily resolve local discrimination difficulties.
+
+\begin{figure}[!b]
+  \centering
+  \includegraphics[width=.98\linewidth]{fig/t4/fig4_interventions.pdf}
+  \caption{Input interventions. BG denotes background and FG denotes foreground. Flattening replaces the selected region with its mean colour. Each occlusion masks a \(32\times32\)-pixel patch.}
+  \label{fig:t4-interventions}
+\end{figure}
+
+\Needspace{6\baselineskip}
+\subsection{Error Analysis and Interpretability}
+\subsubsection{Error Analysis and Visual Interpretation}
+Of 409 images all three models misclassified, I inspected a random sample of 24 without replacement (seed 42). Twelve showed similar-looking breeds, seven a small subject and one both. Three were inconclusive and one had poor image quality.
+
+
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Prediction change rates under input interventions (\%).}
+  \label{tab:changes}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.0}
+  \setlength{\tabcolsep}{1pt}
+  \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}cccc@{}}
+    \toprule
+    Input & Scratch & Frozen & FT \\
+    \midrule
+    BG flat & 38.65 (11.74, 26.91) & 10.21 (1.34, 8.88) & 6.79 (0.74, 6.05) \\
+    FG grey & 36.22 (10.07, 26.15) & 20.50 (1.68, 18.83) & 22.22 (2.40, 19.82) \\
+    FG blur & 69.58 (28.90, 40.68) & 49.34 (11.97, 37.37) & 56.91 (17.00, 39.90) \\
+    FG flat & \textbf{80.04} (38.51, 41.53) & \textbf{82.33} (28.34, 53.99) & \textbf{88.22} (32.15, 56.07) \\
+    Head occl.\({}^{\dagger}\) & 36.48 (11.93, 24.54) & 16.57 (3.14, 13.43) & 16.87 (4.38, 12.50) \\
+    Body occl.\({}^{\dagger}\) & 12.31 (3.25, 9.05) & 4.26 (0.26, 4.00) & 2.51 (0.22, 2.28) \\
+    \bottomrule
+  \end{tabular*}
+  \par\smallskip
+  \begin{minipage}{\columnwidth}\centering\footnotesize Total (cross-species, within-species).\\
+  FT denotes fine-tuning. \(N=7{,}335\), or \(2{,}673\) for occlusion\({}^{\dagger}\).\end{minipage}
+
+\end{table}
+\FloatBarrier
+
+Using trimaps and head annotations, I perturb visual cues and examine prediction changes (Fig.~\ref{fig:t4-interventions}). Background flattening changes 39\% of Scratch predictions, versus 10\% for Frozen and 6.8\% for Fine-tuning (Table~\ref{tab:changes}), indicating reduced background sensitivity after pre-training. Foreground blur changes more labels than greyscale, and flattening the most, implicating spatial detail. With matched area, fill and foreground coverage, head occlusion changes more labels than body occlusion, predominantly within species for pre-trained models.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=.97\linewidth]{fig/t4/fig5_cam.pdf}
+  \caption{Class-contrast maps on a shared scale. Red favours the ground-truth breed (GT), and blue favours the named rival. Each model panel gives the predicted breed and its probability.}
+  \label{fig:t4-cam}
+\end{figure}
+\FloatBarrier
+\Needspace{9\baselineskip}
+
+Fig.~\ref{fig:t4-cam} shows the difference between raw class activation maps (CAMs)~\cite{zhou2016cam} for the true breed \(y_i\) and a fixed rival \(r_i\),
+\[
+  D_i(u)=\operatorname{CAM}_{i,y_i}(u)-\operatorname{CAM}_{i,r_i}(u),
+\]
+where \(\operatorname{CAM}_{i,c}(u)=\sum_k W_{c,k}A_{i,k}(u)\) uses final-stage activation \(A_{i,k}(u)\) and class weights from Eq.~\eqref{eq:head}, without per-map normalisation or ReLU truncation. Red (positive) favours the true breed and blue (negative) the rival.
+
+\Needspace{7\baselineskip}
+In both pre-trained models, the Pomeranian's face favours its true breed but the Scottish Terrier's head favours Havanese. Head occlusion changes more predictions than matched body occlusion (Table~\ref{tab:changes}), yet head features can still favour the wrong breed. Fine-tuning shifts evidence towards Siamese for the Siamese cat but towards Birman for the Ragdoll. It thus corrects one breed confusion and introduces another.
+
+\Needspace{7\baselineskip}
+\subsubsection{Subgroup and Feature Discriminability}
+
+I partition 7,335 out-of-fold images into quartiles by object scale and colour ambiguity. Scale is measured as the definite foreground fraction of the padded input. Colour ambiguity is defined as the difference between the highest other-breed and same-breed cosine similarities of 64-bin foreground RGB histograms, using same-species training images and ranking cats and dogs separately.
+
+Across all three models, the smallest subjects exhibit the highest error rates, while classification errors increase consistently with colour ambiguity (Table~\ref{tab:subgroups}). Both patterns persist when quartiles are recomputed within individual breeds, indicating that the observed disparities cannot be attributed solely to breed-specific classification difficulty. These results support the failure patterns identified through manual inspection, establishing object scale and colour ambiguity as two visual attributes associated with classification difficulty.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Pooled out-of-fold breed error by quartile (\%).}
+  \label{tab:subgroups}
+  \footnotesize
+  \setlength{\tabcolsep}{2pt}
+  \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrcccccc@{}}
+    \toprule
+     & & \multicolumn{3}{c}{Object scale} & \multicolumn{3}{c}{Colour ambiguity} \\
+    \cmidrule(lr){3-5}\cmidrule(l){6-8}
+    Quartile & \(N\) & Scratch & Frozen & FT & Scratch & Frozen & FT \\
+    \midrule
+    Q1 & 1,835 & \textbf{64.85} & \textbf{15.91} & \textbf{14.82} & 43.98 & 7.47 & 5.67 \\
+    Q2 & 1,833 & 56.08 & 10.37 & 9.22 & 52.54 & 8.35 & 8.02 \\
+    Q3 & 1,833 & 48.94 & 8.07 & 7.47 & 56.63 & 11.51 & 10.80 \\
+    Q4 & 1,834 & 49.78 & 8.78 & 7.91 & \textbf{66.52} & \textbf{15.81} & \textbf{14.94} \\
+    \bottomrule
+  \end{tabular*}
+  \par\smallskip
+  \begin{minipage}{\columnwidth}\footnotesize Q1--Q4 ascend within each attribute. FT denotes fine-tuning.\end{minipage}
+
+\end{table}
+
+To examine these difficulties in feature space, I centre each model's 512-D features using the fold-specific training mean and L2-normalise them.
+
+I retrieve the \(K\) nearest training images by cosine similarity and evaluate neighbourhood-level breed discriminability using precision at \(K\) (P@\(K\))~\cite{manning2008ir}:
+\[
+  \mathrm{P@}K=\frac{1}{NK}\sum_{i=1}^{N}
+  \sum_{j\in\mathcal{N}_K(i)}\mathbf{1}(y_j=y_i),
+\]
+
+where \(\mathcal{N}_K(i)\) denotes the \(K\) nearest training neighbours of test image \(i\), and \(N\) is the number of test images.
+
+\begin{table}[!t]
+  \centering
+  \caption{Same-breed retrieval precision (\%).}
+  \label{tab:neighbourhood}
+  \footnotesize
+  \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lcccc@{}}
+    \toprule
+    Metric & Random Frozen & Scratch & Frozen & Fine-tuning \\
+    \midrule
+    P@1 & 9.13 & 44.63 & 84.22 & \textbf{90.31} \\
+    P@5 & 6.19 & 44.50 & 79.37 & \textbf{90.07} \\
+    P@10 & 5.43 & 44.23 & 76.98 & \textbf{89.98} \\
+    P@20 & 4.82 & 44.00 & 73.74 & \textbf{89.92} \\
+    \bottomrule
+  \end{tabular*}
+\end{table}
+Table~\ref{tab:neighbourhood} quantifies the feature organisation in Fig.~\ref{fig:t4-features}. Frozen achieves markedly higher precision than Scratch; as \(K\) grows from 1 to 20, its precision falls from 84.22\% to 73.74\%, whereas Fine-tuning maintains roughly 90\%, indicating greater breed consistency across larger neighbourhoods.
+
+I further compare P@10 by prediction correctness: Fine-tuning achieves 99.10\% for correct and 6.66\% for incorrect predictions, associating its errors with local feature confusion. Across the subgroups in Table~\ref{tab:subgroups}, P@10 is lowest for the smallest subjects and decreases with colour ambiguity in every model.
+
+% Keep the last-column transition at a complete sentence.
+\newpage
+These findings extend the observed classification difficulties to the feature level, suggesting that limited spatial detail and similar coat appearance constrain the discriminability of learned representations. Despite substantially improving neighbourhood consistency, fine-tuning corrects 341 Frozen errors while introducing 271 new ones, yielding only a 0.95-percentage-point accuracy gain. I would test higher-resolution inputs to retain local details, particularly for the identified difficult subgroups.
+
+\subsection{Practical Considerations}
+
+Generalisation beyond Oxford-IIIT Pet presents challenges at both dataset and deployment levels. Differences in breed distributions and acquisition conditions may reduce performance on external datasets. In practice, distant subjects and poor illumination may obscure discriminative details, exacerbating the difficulties identified in Tables~\ref{tab:subgroups} and~\ref{tab:neighbourhood}. Moreover, the closed-set classifier assigns unfamiliar or mixed breeds to predefined categories; evaluation is limited to one dataset.
+
+Scaling the dataset by 10--100 times would substantially increase computational demands. I would explore distributed training methods such as DDP to improve efficiency and memory-efficient techniques such as gradient accumulation to accommodate larger batches. Learning rate strategies such as warm-up and cosine decay, more suitable optimisers, and normalisation methods such as synchronised batch normalisation could improve training stability and convergence. From a model perspective, larger and more diverse datasets may alleviate Scratch's overfitting, alter the relative benefits of pre-training and fine-tuning, and reveal limitations in model capacity.
+
+\section{Conclusion}
+
+I investigated feature transferability and task adaptation for fine-grained breed classification through controlled comparisons using ResNet-18. The frozen pre-trained backbone delivers substantially better classification performance than training from scratch, while full fine-tuning further enhances neighbourhood-level breed consistency without statistically significant additional classification gains. Error auditing and subgroup analysis reveal persistent recognition difficulties associated with object scale and colour ambiguity, which are also reflected in local feature organisation. Evaluation remains limited to a single architecture and dataset. These findings motivate further investigation into efficient transfer learning from vision foundation models, particularly how selective feature adaptation can balance computational efficiency, feature discriminability and classification performance.
+
+\clearpage
+
+\bibliographystyle{IEEEtran-linked}
+\bibliography{refs}
+
+% that's all folks
+\end{document}
